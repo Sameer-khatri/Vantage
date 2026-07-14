@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vantage — AI Cybersecurity Toolkit</title>
+  <meta name="description" content="Vantage: AI-powered Nmap scan analysis and Wireshark packet inspection for security learners.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg-workspace: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-input: #fafafa;
+      --text-main: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --color-indigo: #4f46e5;
+      --color-indigo-light: #e0e7ff;
+      --color-indigo-hover: #4338ca;
+      --color-teal: #0d9488;
+      --color-teal-light: #ccfbf1;
+      --color-teal-hover: #0f766e;
+      --color-amber: #d97706;
+      --color-amber-light: #fef3c7;
+      --color-amber-hover: #b45309;
+      --color-border: #e2e8f0;
+      --color-border-hover: #cbd5e1;
+      --shadow-sm: 0 1px 2px 0 rgba(0,0,0,.05);
+      --shadow-md: 0 4px 6px -1px rgba(0,0,0,.03),0 2px 4px -2px rgba(0,0,0,.03);
+      --font-sans: 'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+      --font-mono: 'JetBrains Mono',SFMono-Regular,Consolas,monospace;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      /* active tool accent — swapped by JS */
+      --accent: var(--color-indigo);
+      --accent-light: var(--color-indigo-light);
+      --accent-hover: var(--color-indigo-hover);
+    }
+
+    /* ── Intro Overlay Anim ── */
+    #intro-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease, visibility 0.5s;
+    }
+    #intro-overlay.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .intro-logo-container {
+      position: relative;
+      width: 90px;
+      height: 90px;
+      background: linear-gradient(135deg, var(--color-indigo), #6366f1);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      box-shadow: 0 15px 30px rgba(79, 70, 229, 0.25);
+      animation: introScaleUp 1s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .intro-logo-container svg {
+      width: 44px;
+      height: 44px;
+    }
+    .intro-pulse {
+      position: absolute;
+      top: -10px;
+      left: -10px;
+      right: -10px;
+      bottom: -10px;
+      border: 2px solid var(--color-indigo-light);
+      border-radius: 26px;
+      opacity: 0;
+      animation: introPulseRing 1.5s ease-out infinite;
+    }
+    .intro-title {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 1.5rem;
+      letter-spacing: -0.03em;
+      opacity: 0;
+      animation: fadeInText 0.8s ease-out 0.4s forwards;
+    }
+    .intro-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-top: 0.3rem;
+      font-weight: 400;
+      opacity: 0;
+      animation: fadeInText 0.8s ease-out 0.6s forwards;
+    }
+    .intro-scanline {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: rgba(79, 70, 229, 0.35);
+      box-shadow: 0 0 12px rgba(79, 70, 229, 0.7);
+      animation: introScanMove 1.8s infinite linear;
+    }
+    
+    @keyframes introScaleUp {
+      0% { transform: scale(0.3); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes introPulseRing {
+      0% { transform: scale(0.9); opacity: 0.8; }
+      100% { transform: scale(1.3); opacity: 0; }
+    }
+    @keyframes fadeInText {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes introScanMove {
+      0% { top: 0%; }
+      50% { top: 100%; }
+      100% { top: 0%; }
+    }
+
+    /* ── Visual distinctness helper classes ── */
+    
+    /* RADAR SCANNER (Nmap exclusive) */
+    .radar-wrapper {
+      margin-bottom: 1.25rem;
+      background: #fafafa;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .radar-grid-bg {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 1px solid #cbd5e1;
+      position: relative;
+      background: radial-gradient(circle, transparent 35%, #e2e8f0 36%, transparent 40%, transparent 69%, #e2e8f0 70%, transparent 72%);
+    }
+    .radar-grid-bg::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: #e2e8f0;
+    }
+    .radar-grid-bg::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: #e2e8f0;
+    }
+    .radar-sweep {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, rgba(79, 70, 229, 0.15) 0deg, rgba(79, 70, 229, 0) 90deg);
+      animation: rotateSweep 4s linear infinite;
+    }
+    .radar-ping {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4f46e5;
+      box-shadow: 0 0 8px #4f46e5;
+      animation: radarPingOscillate 2.5s infinite ease-in-out;
+    }
+    .ping-1 { top: 30px; left: 25px; animation-delay: 0.5s; }
+    .ping-2 { top: 65px; left: 75px; animation-delay: 1.2s; }
+    .ping-3 { top: 80px; left: 45px; animation-delay: 0.1s; }
+    
+    @keyframes rotateSweep {
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes radarPingOscillate {
+      0%, 100% { opacity: 0.2; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.3); }
+    }
+    .radar-scan-text {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* INJECTION PULSE (Burp exclusive) */
+    .fuzz-wrapper {
+      margin-bottom: 1.25rem;
+      background: #fafafa;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .fuzz-ring-container {
+      position: relative;
+      width: 110px;
+      height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fuzz-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1.5px solid var(--color-amber);
+      opacity: 0;
+      animation: fuzzPulse 3s ease-out infinite;
+    }
+    .fuzz-ring:nth-child(1) { width: 36px;  height: 36px;  animation-delay: 0s; }
+    .fuzz-ring:nth-child(2) { width: 64px;  height: 64px;  animation-delay: 0.9s; }
+    .fuzz-ring:nth-child(3) { width: 96px;  height: 96px;  animation-delay: 1.8s; }
+    .fuzz-core {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--color-amber);
+      box-shadow: 0 0 12px rgba(217, 119, 6, 0.45);
+      position: relative;
+      z-index: 1;
+      animation: fuzzCorePulse 1.6s ease-in-out infinite;
+    }
+    @keyframes fuzzPulse {
+      0%   { transform: scale(0.6); opacity: 0.7; }
+      100% { transform: scale(1);   opacity: 0; }
+    }
+    @keyframes fuzzCorePulse {
+      0%, 100% { transform: scale(0.92); box-shadow: 0 0 8px rgba(217,119,6,0.35); }
+      50%       { transform: scale(1.08); box-shadow: 0 0 18px rgba(217,119,6,0.6); }
+    }
+    .fuzz-scan-text {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* BURP LIVE META GRID */
+    .burp-meta-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+    .burp-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+    }
+    .burp-meta-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .burp-meta-value {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      max-width: 170px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* CHAIN HISTORY */
+    .chain-history {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 1.25rem;
+    }
+    .chain-history.visible { display: flex; }
+    .chain-entry {
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+      overflow: hidden;
+      font-size: 0.8rem;
+    }
+    .chain-entry-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      background: var(--bg-workspace);
+      font-weight: 600;
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .chain-entry-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .chain-badge-attempt { background: #fef3c7; color: #92400e; }
+    .chain-badge-result  { background: #f0fdf4; color: #166534; }
+    .chain-entry-body {
+      padding: 8px 11px;
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      line-height: 1.5;
+      font-family: var(--font-mono);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* FOLLOW-UP AREA */
+    .followup-area {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px dashed var(--color-border);
+      animation: slideDown .3s ease-out;
+    }
+    .followup-area.visible { display: flex; }
+    .followup-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    textarea.result-input {
+      width: 100%;
+      height: 90px;
+      padding: .75rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      font-family: var(--font-mono);
+      font-size: .8rem;
+      line-height: 1.5;
+      color: var(--text-main);
+      resize: none;
+      outline: none;
+    }
+    textarea.result-input:focus {
+      background: var(--bg-card);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);
+    }
+
+    /* PACKET STREAM WAVES (Wireshark exclusive) */
+    .pkt-stream-container {
+      margin-bottom: 1.25rem;
+      background: #fafafa;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+    .pkt-lane {
+      height: 12px;
+      background: #f1f5f9;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+    .pkt-payload-node {
+      position: absolute;
+      height: 8px;
+      width: 16px;
+      border-radius: 4px;
+      background: var(--color-teal);
+      box-shadow: 0 0 6px rgba(13, 148, 136, 0.4);
+      top: 2px;
+      animation: pktFlow linear infinite;
+    }
+    .lane-1 .pkt-payload-node { animation-duration: 2.8s; left: -20px; }
+    .lane-2 .pkt-payload-node { animation-duration: 3.5s; left: -20px; animation-delay: 1.2s; background: #0ea5e9; }
+    .lane-3 .pkt-payload-node { animation-duration: 2.0s; left: -20px; animation-delay: 0.5s; }
+    
+    @keyframes pktFlow {
+      0% { left: -20px; opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { left: 100%; opacity: 0; }
+    }
+    .pkt-flow-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Distinct Telemetry vs Header inspector UI */
+    .nmap-telemetry-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+    .nmap-telemetry-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+    }
+    .nmap-telemetry-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nmap-telemetry-value {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    
+    .pkt-header-inspect {
+      display: flex;
+      flex-direction: column;
+      gap: 6.5px;
+      margin-bottom: 1rem;
+    }
+    .pkt-header-field {
+      border: 1px solid var(--color-border);
+      background: var(--bg-card);
+      border-radius: 6px;
+      padding: 7px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pkt-header-key {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .pkt-header-val {
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    *{box-sizing:border-box;margin:0;padding:0;transition:background-color .2s,border-color .2s,box-shadow .2s}
+
+    body{font-family:var(--font-sans);background:var(--bg-workspace);color:var(--text-main);min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+
+    /* ── Header ── */
+    header{background:var(--bg-card);border-bottom:1px solid var(--color-border);padding:0 2rem;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:var(--shadow-sm)}
+    .brand{display:flex;align-items:center;gap:10px}
+    .brand-icon{background:linear-gradient(135deg,var(--color-indigo),#6366f1);color:#fff;width:32px;height:32px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px rgba(79,70,229,.25);transition:background .4s}
+    .brand-title{font-size:1.15rem;font-weight:700;letter-spacing:-.025em}
+    .nav-badge{font-size:.75rem;font-weight:500;color:var(--text-secondary);background:var(--bg-workspace);border:1px solid var(--color-border);padding:4px 10px;border-radius:12px}
+    .system-status{display:flex;align-items:center;gap:8px}
+    .status-dot{width:8px;height:8px;background:#10b981;border-radius:50%;position:relative}
+    .status-dot::after{content:'';position:absolute;width:100%;height:100%;background:#10b981;border-radius:50%;animation:pulse-out 2s infinite ease-in-out}
+    @keyframes pulse-out{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.8);opacity:0}}
+    .status-text{font-size:.75rem;font-weight:500;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.05em}
+
+    /* ── Layout ── */
+    main{flex:1;max-width:1280px;width:100%;margin:0 auto;padding:2rem;display:grid;grid-template-columns:minmax(360px,5fr) minmax(400px,7fr);gap:2rem}
+    @media(max-width:968px){main{grid-template-columns:1fr}}
+
+    /* ── Left deck ── */
+    .deck-card{background:var(--bg-card);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:1.5rem 1.75rem;display:flex;flex-direction:column;box-shadow:var(--shadow-sm);height:fit-content;position:sticky;top:80px;max-height:calc(100vh - 96px);overflow-y:auto}
+    @media(max-width:968px){.deck-card{position:static;max-height:none;overflow-y:visible}}
+
+    /* ── Tab switcher ── */
+    .tab-bar{display:flex;background:var(--bg-workspace);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:4px;gap:4px;margin-bottom:1.5rem}
+    .tab-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border-radius:8px;border:none;cursor:pointer;font-family:var(--font-sans);font-size:.82rem;font-weight:600;color:var(--text-secondary);background:transparent;transition:background .2s,color .2s,box-shadow .2s;white-space:nowrap}
+    .tab-btn.active{background:var(--bg-card);color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+    .tab-btn svg{width:14px;height:14px;flex-shrink:0}
+
+    /* ── Tool panels ── */
+    .tool-panel{display:none;flex-direction:column;flex:1}
+    .tool-panel.active{display:flex}
+
+    .section-title{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary);display:flex;align-items:center;gap:8px;margin-bottom:1rem}
+    .section-title svg{color:var(--accent)}
+
+    /* ── Textarea ── */
+    .input-wrapper{position:relative;margin-bottom:1rem}
+    textarea.scan-input{width:100%;height:240px;padding:1rem;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--bg-input);font-family:var(--font-mono);font-size:.82rem;line-height:1.55;color:var(--text-main);resize:none;outline:none}
+    textarea.scan-input:focus{background:var(--bg-card);border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+    .textarea-actions{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+    .btn-icon{background:var(--bg-card);border:1px solid var(--color-border);color:var(--text-secondary);border-radius:var(--radius-sm);width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .btn-icon:hover{border-color:var(--color-border-hover);color:var(--text-main)}
+    .btn-icon svg{width:14px;height:14px}
+
+    /* ── Meta panel ── */
+    .meta-panel{background:var(--bg-workspace);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:.9rem 1rem;margin-bottom:1rem;display:none;animation:slideDown .3s ease-out}
+    @keyframes slideDown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+    .meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .meta-item{display:flex;flex-direction:column;gap:3px}
+    .meta-label{font-size:.68rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+    .meta-value{font-size:.82rem;font-weight:600;color:var(--text-main);word-break:break-all}
+    .meta-badge{display:inline-flex;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:4px;width:fit-content}
+    .meta-badge.accent{background:var(--accent-light);color:var(--accent)}
+    .meta-badge.green{background:#f0fdf4;color:#15803d}
+    .meta-badge.amber{background:#fffbeb;color:#b45309}
+    .meta-badge.red{background:#fef2f2;color:#b91c1c}
+
+    /* ── Buttons ── */
+    .control-actions{display:flex;gap:10px;align-items:center}
+    .btn-primary{background:var(--accent);color:#fff;border:none;padding:.72rem 1.4rem;font-family:var(--font-sans);font-size:.88rem;font-weight:600;border-radius:var(--radius-md);cursor:pointer;display:flex;align-items:center;gap:7px;box-shadow:0 4px 6px -1px color-mix(in srgb,var(--accent) 25%,transparent);flex:1;justify-content:center;transition:background .2s}
+    .btn-primary:hover{background:var(--accent-hover)}
+    .btn-primary:disabled{background:var(--text-muted);cursor:not-allowed;box-shadow:none}
+    .spinner{animation:spin 1s linear infinite;display:none}
+    @keyframes spin{100%{transform:rotate(360deg)}}
+
+    /* ── Sample chips ── */
+    .sample-drawer{margin-top:1.25rem;padding-top:1.25rem;border-top:1px dashed var(--color-border)}
+    .sample-title{font-size:.72rem;font-weight:600;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+    .sample-chips{display:flex;flex-wrap:wrap;gap:7px}
+    .chip{background:var(--bg-workspace);border:1px solid var(--color-border);font-size:.75rem;font-weight:500;padding:5px 11px;border-radius:16px;color:var(--text-secondary);cursor:pointer;display:flex;align-items:center;gap:4px;transition:all .2s}
+    .chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light)}
+    .chip svg{width:12px;height:12px}
+
+    /* ── Right insights card ── */
+    .insight-card{background:var(--bg-card);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-md);display:flex;flex-direction:column;min-height:500px}
+    .insight-header{padding:1.1rem 1.75rem;border-bottom:1px solid var(--color-border);display:flex;align-items:center;justify-content:space-between}
+    .card-title{font-size:.92rem;font-weight:600;display:flex;align-items:center;gap:8px}
+    .card-title svg{color:var(--accent)}
+    .card-actions-wrapper{display:flex;align-items:center;gap:6px;visibility:hidden;opacity:0;transition:opacity .3s}
+    .card-actions-wrapper.show{visibility:visible;opacity:1}
+    .card-action-btn{background:none;border:1px solid transparent;color:var(--text-secondary);font-size:.75rem;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:4px;font-family:var(--font-sans)}
+    .card-action-btn:hover{color:var(--text-main);background:var(--bg-workspace);border-color:var(--color-border)}
+    .card-action-btn svg{width:13px;height:13px}
+
+    .insight-body{padding:2rem;flex:1;display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 170px);position:relative}
+    @media(max-width:968px){.insight-body{max-height:none;min-height:400px}}
+
+    /* ── Empty state ── */
+    .empty-state{margin:auto;text-align:center;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:14px;padding:2rem 0}
+    .empty-icon-box{width:52px;height:52px;border-radius:50%;background:var(--bg-workspace);border:1px solid var(--color-border);display:flex;align-items:center;justify-content:center;color:var(--text-muted)}
+    .empty-icon-box svg{width:22px;height:22px}
+    .empty-heading{font-weight:600;font-size:.97rem}
+    .empty-description{font-size:.83rem;color:var(--text-secondary);line-height:1.55}
+
+    /* ── Loading skeleton ── */
+    .scanning-state{display:none;flex-direction:column;gap:1.5rem;width:100%}
+    .progress-wrapper{display:flex;flex-direction:column;gap:5px}
+    .progress-labels{display:flex;justify-content:space-between;align-items:center}
+    .loading-step-text{font-size:.78rem;font-weight:600;color:var(--accent);display:flex;align-items:center;gap:6px}
+    .pulse-dot{width:6px;height:6px;background:var(--accent);border-radius:50%;animation:pulseOp 1.2s infinite ease-in-out}
+    @keyframes pulseOp{0%,100%{opacity:.3}50%{opacity:1}}
+    .percent-text{font-size:.75rem;font-family:var(--font-mono);font-weight:600;color:var(--text-secondary)}
+    .progress-track{width:100%;height:3px;background:var(--bg-workspace);border-radius:2px;overflow:hidden;position:relative}
+    .progress-bar-fluid{position:absolute;top:0;left:0;height:100%;background:linear-gradient(90deg,var(--accent),#818cf8);width:0%;transition:width .3s}
+    .skeleton-block{display:flex;flex-direction:column;gap:11px}
+    .skeleton-line{height:12px;background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 50%,#f1f5f9 75%);background-size:200% 100%;animation:shimmer 1.6s infinite linear;border-radius:4px;width:100%}
+    @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+    /* ── Analysis output ── */
+    .analysis-container{display:none;opacity:0;transform:translateY(10px);transition:opacity .5s ease-out,transform .5s ease-out}
+    .analysis-container.show{display:block;opacity:1;transform:translateY(0)}
+    .markdown-body{font-size:.93rem;line-height:1.65;color:var(--text-secondary)}
+    .markdown-body h1,.markdown-body h2,.markdown-body h3{color:var(--text-main);font-weight:600;margin-top:1.5rem;margin-bottom:.6rem;letter-spacing:-.015em}
+    .markdown-body h1{font-size:1.35rem;border-bottom:1px solid var(--color-border);padding-bottom:.35rem}
+    .markdown-body h2{font-size:1.1rem;border-bottom:1px dashed var(--color-border);padding-bottom:.2rem}
+    .markdown-body h3{font-size:.97rem}
+    .markdown-body p{margin-bottom:.9rem}
+    .markdown-body ul,.markdown-body ol{margin-bottom:.9rem;padding-left:1.4rem}
+    .markdown-body li{margin-bottom:.3rem}
+    .markdown-body strong{color:var(--text-main);font-weight:600}
+    .markdown-body code{font-family:var(--font-mono);font-size:.83em;background:#f1f5f9;color:#0f172a;padding:.12rem .32rem;border-radius:4px;border:1px solid #e2e8f0}
+    .markdown-body pre{background:#0f172a;color:#e2e8f0;padding:1rem;border-radius:var(--radius-md);overflow-x:auto;margin:1.2rem 0;position:relative;border:1px solid #1e293b}
+    .markdown-body pre code{background:transparent;padding:0;border:none;color:inherit;font-size:.84rem}
+    .copy-code-btn{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:4px;color:#94a3b8;padding:3px 8px;font-size:.7rem;cursor:pointer;display:flex;align-items:center;gap:4px;opacity:0;transition:opacity .2s,background .2s;font-family:var(--font-sans)}
+    .markdown-body pre:hover .copy-code-btn{opacity:1}
+    .copy-code-btn:hover{background:rgba(255,255,255,.15);color:#fff}
+    .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600;letter-spacing:.02em;text-transform:uppercase;margin:0 3px;border:1px solid currentColor}
+    .badge-critical{background:#fef2f2;color:#b91c1c}
+    .badge-high{background:#fff7ed;color:#c2410c}
+    .badge-medium{background:#fffbeb;color:#b45309}
+    .badge-low{background:#f0f9ff;color:#0369a1}
+    .badge-secure{background:#f0fdf4;color:#15803d}
+    .badge-info{background:#f8fafc;color:#475569}
+
+    /* ── Error banner ── */
+    .alert-banner{background:#fef2f2;border:1px solid #fecaca;border-radius:var(--radius-md);padding:.8rem 1.1rem;color:#991b1b;font-size:.83rem;display:flex;align-items:center;gap:9px;margin-bottom:1.25rem}
+    .alert-banner svg{width:16px;height:16px;flex-shrink:0}
+    .alert-hidden{display:none}
+
+    /* ── Toast ── */
+    .toast{position:fixed;bottom:24px;right:24px;background:#0f172a;color:#fff;padding:9px 15px;border-radius:var(--radius-sm);font-size:.83rem;box-shadow:0 10px 15px -3px rgba(15,23,42,.12);transform:translateY(100px);opacity:0;transition:all .3s cubic-bezier(.16,1,.3,1);z-index:1000;display:flex;align-items:center;gap:7px}
+    .toast.show{transform:translateY(0);opacity:1}
+    .toast svg{width:15px;height:15px;color:#34d399}
+
+    /* ── Print ── */
+    @media print{
+      body{background:#fff;color:#000}
+      header,.deck-card,.card-actions-wrapper,.sample-drawer,.textarea-actions{display:none!important}
+      main{display:block;padding:0}
+      .insight-card{border:none;box-shadow:none}
+      .insight-body{overflow-y:visible;max-height:none;padding:0}
+      .markdown-body pre{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- ── Vantage Intro Animation Overlay ── -->
+<div id="intro-overlay">
+  <div class="intro-scanline"></div>
+  <div class="intro-logo-container">
+    <div class="intro-pulse"></div>
+    <i data-lucide="shield-check"></i>
+  </div>
+  <h1 class="intro-title">Vantage V2</h1>
+  <p class="intro-subtitle">Initializing Secure AI Telemetry Engine...</p>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon" id="brandIcon">
+      <i data-lucide="shield-check"></i>
+    </div>
+    <span class="brand-title">Vantage</span>
+    <span class="nav-badge" id="toolBadge">Nmap Scanner</span>
+  </div>
+  <div class="system-status">
+    <div class="status-dot"></div>
+    <span class="status-text">AI Engine Online</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ══ LEFT COLUMN ══ -->
+  <div class="deck-card">
+
+    <!-- Tab switcher -->
+    <div class="tab-bar" role="tablist">
+      <button class="tab-btn active" id="tab-nmap" role="tab" aria-selected="true" onclick="switchTab('nmap')">
+        <i data-lucide="terminal"></i> Nmap
+      </button>
+      <button class="tab-btn" id="tab-wireshark" role="tab" aria-selected="false" onclick="switchTab('wireshark')">
+        <i data-lucide="radio"></i> Wireshark
+      </button>
+      <button class="tab-btn" id="tab-burp" role="tab" aria-selected="false" onclick="switchTab('burp')">
+        <i data-lucide="zap"></i> Burp
+      </button>
+    </div>
+
+    <!-- ── NMAP PANEL ── -->
+    <div class="tool-panel active" id="panel-nmap">
+      <div class="section-title">
+        <i data-lucide="terminal"></i> Ingest Nmap Feed
+      </div>
+
+      <div class="input-wrapper">
+        <textarea id="nmapInput" class="scan-input" placeholder="Paste raw Nmap terminal output here…"></textarea>
+        <div class="textarea-actions">
+          <button class="btn-icon" title="Clear" onclick="clearTool('nmap')"><i data-lucide="trash-2"></i></button>
+        </div>
+      </div>
+
+      <!-- Nmap Custom Motif: Radar Sweep -->
+      <div class="radar-wrapper" id="nmapRadar">
+        <div class="radar-grid-bg">
+          <div class="radar-sweep"></div>
+          <div class="radar-ping ping-1"></div>
+          <div class="radar-ping ping-2"></div>
+          <div class="radar-ping ping-3"></div>
+        </div>
+        <div class="radar-scan-text">
+          <i data-lucide="radar"></i> Scan Sweeper Ready
+        </div>
+      </div>
+
+      <!-- Distinct Telemetry Metadata -->
+      <div id="nmapMeta" class="meta-panel">
+        <div class="nmap-telemetry-grid">
+          <div class="nmap-telemetry-row">
+            <span class="nmap-telemetry-label"><i data-lucide="monitor"></i> Target Host</span>
+            <span id="nmapMetaTarget" class="nmap-telemetry-value">—</span>
+          </div>
+          <div class="nmap-telemetry-row">
+            <span class="nmap-telemetry-label"><i data-lucide="cpu"></i> OS Family</span>
+            <span id="nmapMetaOS" class="nmap-telemetry-value">—</span>
+          </div>
+          <div class="nmap-telemetry-row">
+            <span class="nmap-telemetry-label"><i data-lucide="unlock"></i> Active Ports</span>
+            <span id="nmapMetaPorts" class="nmap-telemetry-value">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-actions">
+        <button id="btnNmap" class="btn-primary" onclick="triggerNmap()">
+          <i data-lucide="loader-2" id="nmapSpinner" class="spinner"></i>
+          <i data-lucide="sparkles" id="nmapStar"></i>
+          <span id="nmapBtnText">Analyze Scan</span>
+        </button>
+      </div>
+
+      <div class="sample-drawer">
+        <p class="sample-title">Demo Targets</p>
+        <div class="sample-chips">
+          <button class="chip" onclick="loadNmapSample(1)"><i data-lucide="server"></i> Web Core</button>
+          <button class="chip" onclick="loadNmapSample(2)"><i data-lucide="database"></i> Vuln Host</button>
+          <button class="chip" onclick="loadNmapSample(3)"><i data-lucide="wifi"></i> IoT Gateway</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── BURP PANEL ── -->
+    <div class="tool-panel" id="panel-burp">
+      <div class="section-title">
+        <i data-lucide="zap"></i> Inject &amp; Fuzz Request
+      </div>
+
+      <div class="input-wrapper">
+        <textarea id="burpInput" class="scan-input" style="height:200px" placeholder="Paste raw HTTP request here (GET, POST, headers, body…)"></textarea>
+        <div class="textarea-actions">
+          <button class="btn-icon" title="Clear" onclick="clearTool('burp')"><i data-lucide="trash-2"></i></button>
+        </div>
+      </div>
+
+      <!-- Burp Custom Motif: Injection Pulse -->
+      <div class="fuzz-wrapper" id="burpFuzz">
+        <div class="fuzz-ring-container">
+          <div class="fuzz-ring"></div>
+          <div class="fuzz-ring"></div>
+          <div class="fuzz-ring"></div>
+          <div class="fuzz-core"></div>
+        </div>
+        <div class="fuzz-scan-text">
+          <i data-lucide="crosshair"></i> Injection Vector Scanner Ready
+        </div>
+      </div>
+
+      <!-- Live metadata: method, path, params -->
+      <div id="burpMeta" class="meta-panel">
+        <div class="burp-meta-grid">
+          <div class="burp-meta-row">
+            <span class="burp-meta-label"><i data-lucide="arrow-right-from-line"></i> Method</span>
+            <span id="burpMetaMethod" class="burp-meta-value">—</span>
+          </div>
+          <div class="burp-meta-row">
+            <span class="burp-meta-label"><i data-lucide="link"></i> Path</span>
+            <span id="burpMetaPath" class="burp-meta-value">—</span>
+          </div>
+          <div class="burp-meta-row">
+            <span class="burp-meta-label"><i data-lucide="list"></i> Params</span>
+            <span id="burpMetaParams" class="burp-meta-value">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-actions">
+        <button id="btnBurp" class="btn-primary" onclick="triggerBurp()">
+          <i data-lucide="loader-2" id="burpSpinner" class="spinner"></i>
+          <i data-lucide="zap" id="burpStar"></i>
+          <span id="burpBtnText">Analyze Request</span>
+        </button>
+      </div>
+
+      <!-- Follow-up: paste result and continue -->
+      <div class="followup-area" id="burpFollowup">
+        <p class="followup-label">What happened? Paste the response or result below</p>
+        <textarea id="burpResultInput" class="result-input" placeholder="e.g. Got a 500 error / saw SQL syntax error / no change in response…"></textarea>
+        <button id="btnBurpContinue" class="btn-primary" style="background:var(--color-amber);box-shadow:0 4px 6px -1px rgba(217,119,6,.25)" onclick="continueBurp()">
+          <i data-lucide="loader-2" id="burpContSpinner" class="spinner"></i>
+          <i data-lucide="chevrons-right" id="burpContStar"></i>
+          <span id="burpContText">Continue Chain</span>
+        </button>
+      </div>
+
+      <!-- Chain history -->
+      <div class="chain-history" id="burpChain"></div>
+
+      <!-- Demo chips -->
+      <div class="sample-drawer">
+        <p class="sample-title">Demo Requests</p>
+        <div class="sample-chips">
+          <button class="chip" onclick="loadBurpSample(1)"><i data-lucide="search"></i> SQLi Login</button>
+          <button class="chip" onclick="loadBurpSample(2)"><i data-lucide="user-x"></i> IDOR Profile</button>
+          <button class="chip" onclick="loadBurpSample(3)"><i data-lucide="file-code"></i> XSS Search</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── WIRESHARK PANEL ── -->
+    <div class="tool-panel" id="panel-wireshark">
+      <div class="section-title">
+        <i data-lucide="radio"></i> Ingest Packet Data
+      </div>
+
+      <div class="input-wrapper">
+        <textarea id="packetInput" class="scan-input" placeholder="Paste raw Wireshark packet details here (headers, GET/POST lines, cookies…)"></textarea>
+        <div class="textarea-actions">
+          <button class="btn-icon" title="Clear" onclick="clearTool('wireshark')"><i data-lucide="trash-2"></i></button>
+        </div>
+      </div>
+
+      <!-- Wireshark Custom Motif: Packet Stream Lane -->
+      <div class="pkt-stream-container" id="packetStream">
+        <div class="pkt-flow-label">
+          <i data-lucide="activity"></i> Byte Stream Inspector Mode
+        </div>
+        <div class="pkt-lane lane-1"><div class="pkt-payload-node"></div></div>
+        <div class="pkt-lane lane-2"><div class="pkt-payload-node"></div></div>
+        <div class="pkt-lane lane-3"><div class="pkt-payload-node"></div></div>
+      </div>
+
+      <!-- Distinct Header Inspector Metadata -->
+      <div id="packetMeta" class="meta-panel">
+        <div class="pkt-header-inspect">
+          <div class="pkt-header-field">
+            <span class="pkt-header-key">Host:</span>
+            <span id="pktMetaHost" class="pkt-header-val">—</span>
+          </div>
+          <div class="pkt-header-field">
+            <span class="pkt-header-key">Cookie:</span>
+            <span id="pktMetaCookie" class="pkt-header-val">—</span>
+          </div>
+          <div class="pkt-header-field">
+            <span class="pkt-header-key">Authorization:</span>
+            <span id="pktMetaAuth" class="pkt-header-val">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-actions">
+        <button id="btnPacket" class="btn-primary" onclick="triggerPacket()">
+          <i data-lucide="loader-2" id="pktSpinner" class="spinner"></i>
+          <i data-lucide="scan-line" id="pktStar"></i>
+          <span id="pktBtnText">Analyze Packet</span>
+        </button>
+      </div>
+
+      <div class="sample-drawer">
+        <p class="sample-title">Demo Captures</p>
+        <div class="sample-chips">
+          <button class="chip" onclick="loadPacketSample(1)"><i data-lucide="globe"></i> HTTP Login</button>
+          <button class="chip" onclick="loadPacketSample(2)"><i data-lucide="lock"></i> Auth Token</button>
+          <button class="chip" onclick="loadPacketSample(3)"><i data-lucide="alert-triangle"></i> Exposed Cookie</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ RIGHT COLUMN ══ -->
+  <div class="insight-card">
+    <div class="insight-header">
+      <div class="card-title" id="insightTitle">
+        <i data-lucide="shield-alert"></i>
+        <span>Security Insights Engine</span>
+      </div>
+      <div id="cardActions" class="card-actions-wrapper">
+        <button class="card-action-btn" onclick="copyReport()"><i data-lucide="copy"></i> Copy MD</button>
+        <button class="card-action-btn" onclick="window.print()"><i data-lucide="printer"></i> Print</button>
+      </div>
+    </div>
+
+    <div class="insight-body">
+
+      <div id="errorBanner" class="alert-banner alert-hidden">
+        <i data-lucide="alert-circle"></i>
+        <span id="errorMessage">Something went wrong.</span>
+      </div>
+
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon-box"><i data-lucide="scan-line"></i></div>
+        <h3 class="empty-heading">Awaiting Feed Ingestion</h3>
+        <p class="empty-description">
+          Choose a tool on the left, paste your data (or try a demo), then hit Analyze.
+        </p>
+      </div>
+
+      <div id="scanningState" class="scanning-state">
+        <div class="progress-wrapper">
+          <div class="progress-labels">
+            <span id="loadingStep" class="loading-step-text">
+              <span class="pulse-dot"></span>Initializing…
+            </span>
+            <span id="loadingPct" class="percent-text">0%</span>
+          </div>
+          <div class="progress-track"><div id="progressBar" class="progress-bar-fluid"></div></div>
+        </div>
+        <div class="skeleton-block">
+          <div class="skeleton-line" style="width:44%;height:19px"></div>
+          <div class="skeleton-line" style="width:90%"></div>
+          <div class="skeleton-line" style="width:80%"></div>
+          <div class="skeleton-line" style="width:86%"></div>
+        </div>
+        <div class="skeleton-block" style="margin-top:1rem">
+          <div class="skeleton-line" style="width:36%;height:19px"></div>
+          <div class="skeleton-line" style="width:94%"></div>
+          <div class="skeleton-line" style="width:74%"></div>
+        </div>
+      </div>
+
+      <div id="analysisContainer" class="analysis-container">
+        <div id="analysisContent" class="markdown-body"></div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<div id="toast" class="toast"><i data-lucide="check-circle"></i><span id="toastMsg">Done!</span></div>
+
+<script>
+/* ─── Data ─────────────────────────────────────────────────────────── */
+const NMAP_SAMPLES = {
+  1:`Nmap scan report for staging-web.vantage.io (192.168.1.10)
+Host is up (0.0012s latency).
+PORT    STATE SERVICE VERSION
+22/tcp  open  ssh     OpenSSH 8.9p1 Ubuntu (Ubuntu Linux; protocol 2.0)
+80/tcp  open  http    nginx 1.18.0
+443/tcp open  http    nginx 1.18.0
+Service Info: OS: Linux; CPE: cpe:/o:linux:linux_kernel`,
+  2:`Nmap scan report for internal-db.corporate.local (10.0.12.84)
+Host is up (0.0031s latency).
+PORT     STATE SERVICE VERSION
+21/tcp   open  ftp     vsftpd 2.3.4
+22/tcp   open  ssh     OpenSSH 6.6.1p1 Ubuntu
+139/tcp  open  netbios-ssn Samba smbd 3.X - 4.X
+445/tcp  open  netbios-ssn Samba smbd 3.X - 4.X
+3306/tcp open  mysql   MySQL 5.5.47-0ubuntu0.14.04.1
+OS Info: OS: Linux 3.X; CPE: cpe:/o:linux:linux_kernel:3`,
+  3:`Nmap scan report for iot-climate-controller (192.168.8.41)
+Host is up (0.015s latency).
+PORT     STATE SERVICE VERSION
+53/tcp   open  domain  dnsmasq 2.80
+80/tcp   open  http    mini_httpd 1.30
+1900/tcp open  upnp    MiniUPnPd 2.1 (SDK 6.3; UPnP 1.1)
+Service Info: OS: Embedded Router;`
+};
+
+const PACKET_SAMPLES = {
+  1:`GET /login HTTP/1.1
+Host: accounts.example.com
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
+Accept: text/html,application/xhtml+xml
+Referer: http://example.com/
+Cookie: session_id=abc123plain; prefs=light
+Connection: keep-alive
+
+[HTTP response]
+HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: session_id=abc123plain; Path=/; HttpOnly`,
+  2:`POST /api/user/profile HTTP/1.1
+Host: api.myapp.io
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI0MiIsInJvbGUiOiJhZG1pbiJ9.signature
+Content-Type: application/json
+User-Agent: MyApp/2.1 Android
+
+{"name":"Alice","email":"alice@example.com"}`,
+  3:`GET /profile?user=admin HTTP/1.1
+Host: legacy.corp.internal
+Cookie: PHPSESSID=legacy_tok_9988; admin_flag=true; debug=1
+User-Agent: curl/7.68.0
+X-Forwarded-For: 10.0.0.1
+Connection: keep-alive`
+};
+
+const NMAP_STEPS = [
+  'Ingesting telemetric log…',
+  'Inspecting TCP handshake endpoints…',
+  'Correlating CPE service versions…',
+  'Checking exploit databases…',
+  'Formulating remediation playbooks…'
+];
+const PKT_STEPS = [
+  'Parsing packet headers…',
+  'Inspecting cookie attributes…',
+  'Checking auth header exposure…',
+  'Cross-referencing OWASP risks…',
+  'Generating beginner-friendly report…'
+];
+
+/* ─── Burp Samples ─────────────────────────────────────────────────── */
+const BURP_SAMPLES = {
+  1:`POST /login HTTP/1.1
+Host: app.corp.internal
+Content-Type: application/x-www-form-urlencoded
+Cookie: session=abc123
+Connection: keep-alive
+
+username=admin&password=hunter2`,
+  2:`GET /api/user?id=42 HTTP/1.1
+Host: api.myapp.io
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOiI0MiJ9.sig
+User-Agent: Mozilla/5.0`,
+  3:`GET /search?q=laptops&category=electronics HTTP/1.1
+Host: shop.example.com
+Accept: text/html
+Cookie: pref=dark; cart_id=7891
+Referer: https://shop.example.com/`
+};
+
+/* ─── State ─────────────────────────────────────────────────────────── */
+let rawAnalysisText = '';
+let activeTab = 'nmap';
+let queryInterval = null, progressTimer = null, progressPct = 0;
+
+/* ─── Burp chain state ───────────────────────────────────────────────── */
+let burpCurrentRequest = '';
+let burpLastAttempt    = '';
+let burpAttemptCount   = 0;
+
+/* ─── Init ──────────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  lucide.createIcons();
+  document.getElementById('nmapInput').addEventListener('input', e => parseNmapMeta(e.target.value));
+  document.getElementById('packetInput').addEventListener('input', e => parsePacketMeta(e.target.value));
+  document.getElementById('burpInput').addEventListener('input', e => parseBurpMeta(e.target.value));
+
+  // Polished intro load animation transition
+  setTimeout(() => {
+    const intro = document.getElementById('intro-overlay');
+    if (intro) {
+      intro.classList.add('fade-out');
+      setTimeout(() => {
+        intro.style.display = 'none';
+      }, 500);
+    }
+  }, 1800);
+
+  // Initialize empty state correctly on first load
+  resetInsights();
+  lucide.createIcons();
+});
+
+/* ─── Tab switching ─────────────────────────────────────────────────── */
+function switchTab(tab) {
+  activeTab = tab;
+  const isNmap     = tab === 'nmap';
+  const isWire     = tab === 'wireshark';
+  const isBurp     = tab === 'burp';
+
+  document.getElementById('tab-nmap').classList.toggle('active', isNmap);
+  document.getElementById('tab-wireshark').classList.toggle('active', isWire);
+  document.getElementById('tab-burp').classList.toggle('active', isBurp);
+  document.getElementById('panel-nmap').classList.toggle('active', isNmap);
+  document.getElementById('panel-wireshark').classList.toggle('active', isWire);
+  document.getElementById('panel-burp').classList.toggle('active', isBurp);
+
+  // Swap CSS accent colour
+  const root = document.documentElement;
+  if (isNmap) {
+    root.style.setProperty('--accent', 'var(--color-indigo)');
+    root.style.setProperty('--accent-light', 'var(--color-indigo-light)');
+    root.style.setProperty('--accent-hover', 'var(--color-indigo-hover)');
+  } else if (isWire) {
+    root.style.setProperty('--accent', 'var(--color-teal)');
+    root.style.setProperty('--accent-light', 'var(--color-teal-light)');
+    root.style.setProperty('--accent-hover', 'var(--color-teal-hover)');
+  } else {
+    root.style.setProperty('--accent', 'var(--color-amber)');
+    root.style.setProperty('--accent-light', 'var(--color-amber-light)');
+    root.style.setProperty('--accent-hover', 'var(--color-amber-hover)');
+  }
+
+  // Badge + icon label
+  const labels = { nmap: 'Nmap Scanner', wireshark: 'Wireshark Analyzer', burp: 'Burp Analyzer' };
+  document.getElementById('toolBadge').textContent = labels[tab];
+
+  // Customize Right Card header title icon
+  const insightTitle = document.getElementById('insightTitle');
+  if (isNmap) {
+    insightTitle.innerHTML = '<i data-lucide="shield-alert"></i><span>Nmap Insights Engine</span>';
+  } else if (isWire) {
+    insightTitle.innerHTML = '<i data-lucide="activity"></i><span>Packet Insights Inspector</span>';
+  } else {
+    insightTitle.innerHTML = '<i data-lucide="zap"></i><span>Burp Injection Chain</span>';
+  }
+
+  // Reset insights panel
+  if (isBurp) resetBurpChain();
+  resetInsights();
+  lucide.createIcons();
+}
+
+function resetInsights() {
+  rawAnalysisText = '';
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('scanningState').style.display = 'none';
+  const ac = document.getElementById('analysisContainer');
+  ac.classList.remove('show');
+  setTimeout(() => { ac.style.display = 'none'; }, 200);
+  document.getElementById('cardActions').classList.remove('show');
+  document.getElementById('errorBanner').classList.add('alert-hidden');
+
+  // Customize empty state based on active tab
+  const emptyIconBox = document.querySelector('.empty-icon-box');
+  const emptyHeading = document.querySelector('.empty-heading');
+  const emptyDesc = document.querySelector('.empty-description');
+
+  if (activeTab === 'nmap') {
+    emptyIconBox.innerHTML = '<i data-lucide="radar"></i>';
+    emptyHeading.textContent = 'Awaiting Nmap Feed Ingestion';
+    emptyDesc.textContent = 'Paste raw terminal logs on the left or select a demo target, then click Analyze Scan to query port alerts.';
+  } else if (activeTab === 'wireshark') {
+    emptyIconBox.innerHTML = '<i data-lucide="activity"></i>';
+    emptyHeading.textContent = 'Awaiting Packet Stream Logs';
+    emptyDesc.textContent = 'Paste raw HTTP headers, query strings or cookies on the left, then click Analyze Packet to inspect credential exposure.';
+  } else {
+    emptyIconBox.innerHTML = '<i data-lucide="zap"></i>';
+    emptyHeading.textContent = 'Awaiting HTTP Request';
+    emptyDesc.textContent = 'Paste a raw HTTP request on the left, hit Analyze Request for the first injection hint, then follow the chain.';
+  }
+
+  resetProgress();
+}
+
+/* ─── Nmap live metadata ─────────────────────────────────────────────── */
+function parseNmapMeta(text) {
+  const panel = document.getElementById('nmapMeta');
+  if (!text.trim()) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+  const ipMatch = text.match(/Nmap scan report for [^\s(]+(?:\s+\(([^)]+)\))?/i);
+  const target = ipMatch ? (ipMatch[1] || text.match(/Nmap scan report for ([^\s(]+)/i)?.[1]) : '—';
+  const ports = [...text.matchAll(/\d+\/(tcp|udp)\s+open/gi)].length;
+  const osMatch = text.match(/(?:Service Info|OS Info):\s*OS:\s*([^;\r\n]+)/i) ||
+                  text.match(/OS details:\s*([^\r\n]+)/i);
+  const os = osMatch ? osMatch[1].trim().substring(0, 18) : 'Unknown';
+  document.getElementById('nmapMetaTarget').textContent = target || '—';
+  document.getElementById('nmapMetaOS').textContent = os;
+  document.getElementById('nmapMetaPorts').innerHTML = `<span class="meta-badge accent">${ports} Open</span>`;
+}
+
+/* ─── Packet live metadata ───────────────────────────────────────────── */
+function parsePacketMeta(text) {
+  const panel = document.getElementById('packetMeta');
+  if (!text.trim()) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+  const host = text.match(/^Host:\s*(.+)$/mi)?.[1]?.trim() || '—';
+  const hasCookie = /^Cookie:/mi.test(text);
+  const hasAuth = /^Authorization:/mi.test(text);
+  document.getElementById('pktMetaHost').textContent = host;
+  document.getElementById('pktMetaCookie').innerHTML = hasCookie
+    ? '<span class="meta-badge amber">Present</span>'
+    : '<span class="meta-badge green">None</span>';
+  document.getElementById('pktMetaAuth').innerHTML = hasAuth
+    ? '<span class="meta-badge red">Exposed</span>'
+    : '<span class="meta-badge green">None</span>';
+}
+
+/* ─── Samples ───────────────────────────────────────────────────────── */
+function loadNmapSample(id) {
+  clearTool('nmap');
+  const ta = document.getElementById('nmapInput');
+  ta.value = NMAP_SAMPLES[id];
+  parseNmapMeta(NMAP_SAMPLES[id]);
+  toast('Loaded demo Nmap scan');
+}
+function loadPacketSample(id) {
+  clearTool('wireshark');
+  const ta = document.getElementById('packetInput');
+  ta.value = PACKET_SAMPLES[id];
+  parsePacketMeta(PACKET_SAMPLES[id]);
+  toast('Loaded demo packet capture');
+}
+function loadBurpSample(id) {
+  clearTool('burp');
+  const ta = document.getElementById('burpInput');
+  ta.value = BURP_SAMPLES[id];
+  parseBurpMeta(BURP_SAMPLES[id]);
+  toast('Loaded demo HTTP request');
+}
+
+/* ─── Clear ─────────────────────────────────────────────────────────── */
+function clearTool(tool) {
+  if (tool === 'nmap') {
+    document.getElementById('nmapInput').value = '';
+    document.getElementById('nmapMeta').style.display = 'none';
+  } else if (tool === 'wireshark') {
+    document.getElementById('packetInput').value = '';
+    document.getElementById('packetMeta').style.display = 'none';
+  } else {
+    document.getElementById('burpInput').value = '';
+    document.getElementById('burpMeta').style.display = 'none';
+    resetBurpChain();
+  }
+  resetInsights();
+}
+
+/* ─── Progress ──────────────────────────────────────────────────────── */
+function startProgress(steps) {
+  resetInsights();
+  document.getElementById('emptyState').style.display = 'none';
+  const ac = document.getElementById('analysisContainer');
+  ac.style.display = 'none'; ac.classList.remove('show');
+  document.getElementById('scanningState').style.display = 'flex';
+
+  let si = 0;
+  queryInterval = setInterval(() => {
+    si = (si + 1) % steps.length;
+    document.getElementById('loadingStep').innerHTML =
+      `<span class="pulse-dot"></span>${steps[si]}`;
+  }, 1800);
+
+  const bar = document.getElementById('progressBar');
+  const lbl = document.getElementById('loadingPct');
+  progressPct = 0;
+  progressTimer = setInterval(() => {
+    if (progressPct < 88) {
+      progressPct += Math.max(1, Math.floor((90 - progressPct) / 8));
+      bar.style.width = progressPct + '%';
+      lbl.textContent = progressPct + '%';
+    }
+  }, 350);
+}
+
+function finalizeProgress() {
+  clearInterval(queryInterval); clearInterval(progressTimer);
+  const bar = document.getElementById('progressBar');
+  const lbl = document.getElementById('loadingPct');
+  bar.style.width = '100%'; lbl.textContent = '100%';
+  setTimeout(() => { document.getElementById('scanningState').style.display = 'none'; }, 400);
+}
+
+function resetProgress() {
+  clearInterval(queryInterval); clearInterval(progressTimer);
+  progressPct = 0;
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('loadingPct').textContent = '0%';
+  document.getElementById('loadingStep').innerHTML = '<span class="pulse-dot"></span>Initializing…';
+}
+
+/* ─── Shared fetch ──────────────────────────────────────────────────── */
+async function doAnalyze({ body, steps, btnId, spinnerId, starId, textId, btnLabel, onSuccess }) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = true;
+  document.getElementById(spinnerId).style.display = 'inline-block';
+  document.getElementById(starId).style.display = 'none';
+  document.getElementById(textId).textContent = 'Analyzing…';
+  startProgress(steps);
+  try {
+    const res = await fetch(body.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body.payload)
+    });
+    const data = await res.json();
+    if (res.ok && data.analysis) {
+      rawAnalysisText = data.analysis;
+      if (onSuccess) {
+        // Custom handler (Burp chain) — still render the result card
+        renderAnalysis(data.analysis);
+        onSuccess(data.analysis);
+      } else {
+        renderAnalysis(data.analysis);
+      }
+    } else {
+      showError(data.error || 'Unexpected server error.');
+    }
+  } catch (e) {
+    console.error(e);
+    showError('Could not reach the Vantage backend.');
+  } finally {
+    finalizeProgress();
+    btn.disabled = false;
+    document.getElementById(spinnerId).style.display = 'none';
+    document.getElementById(starId).style.display = 'inline-block';
+    document.getElementById(textId).textContent = btnLabel;
+  }
+}
+
+/* ─── Triggers ──────────────────────────────────────────────────────── */
+function triggerNmap() {
+  const scanOutput = document.getElementById('nmapInput').value;
+  if (!scanOutput.trim()) { toast('Paste Nmap output first!'); return; }
+  doAnalyze({
+    body: { endpoint: '/analyze', payload: { scanOutput } },
+    steps: NMAP_STEPS,
+    btnId: 'btnNmap', spinnerId: 'nmapSpinner', starId: 'nmapStar', textId: 'nmapBtnText',
+    btnLabel: 'Analyze Scan'
+  });
+}
+
+function triggerPacket() {
+  const packetData = document.getElementById('packetInput').value;
+  if (!packetData.trim()) { toast('Paste packet data first!'); return; }
+  doAnalyze({
+    body: { endpoint: '/analyze-packet', payload: { packetData } },
+    steps: PKT_STEPS,
+    btnId: 'btnPacket', spinnerId: 'pktSpinner', starId: 'pktStar', textId: 'pktBtnText',
+    btnLabel: 'Analyze Packet'
+  });
+}
+
+/* ─── Render ────────────────────────────────────────────────────────── */
+function renderAnalysis(md) {
+  let html = marked.parse(md);
+  html = html
+    .replace(/\[CRITICAL\]/g, '<span class="badge badge-critical">CRITICAL</span>')
+    .replace(/\[HIGH\]/g,     '<span class="badge badge-high">HIGH</span>')
+    .replace(/\[MEDIUM\]/g,   '<span class="badge badge-medium">MEDIUM</span>')
+    .replace(/\[LOW\]/g,      '<span class="badge badge-low">LOW</span>')
+    .replace(/\[SECURE\]/g,   '<span class="badge badge-secure">SAFE</span>')
+    .replace(/\[SAFE\]/g,     '<span class="badge badge-secure">SAFE</span>')
+    .replace(/\[INFO\]/g,     '<span class="badge badge-info">INFO</span>');
+
+  const content = document.getElementById('analysisContent');
+  content.innerHTML = html;
+
+  content.querySelectorAll('pre').forEach(pre => {
+    const btn = document.createElement('button');
+    btn.className = 'copy-code-btn';
+    btn.textContent = 'Copy';
+    btn.onclick = () => {
+      navigator.clipboard.writeText(pre.querySelector('code')?.innerText || '').then(() => {
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+      });
+    };
+    pre.appendChild(btn);
+  });
+
+  lucide.createIcons();
+  const ac = document.getElementById('analysisContainer');
+  ac.style.display = 'block';
+  setTimeout(() => {
+    ac.classList.add('show');
+    document.getElementById('cardActions').classList.add('show');
+  }, 50);
+}
+
+function showError(msg) {
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('scanningState').style.display = 'none';
+  const banner = document.getElementById('errorBanner');
+  document.getElementById('errorMessage').textContent = msg;
+  banner.classList.remove('alert-hidden');
+  document.getElementById('cardActions').classList.remove('show');
+}
+
+function copyReport() {
+  if (!rawAnalysisText) return;
+  navigator.clipboard.writeText(rawAnalysisText).then(() => toast('Markdown report copied!'));
+}
+
+/* ─── Burp live metadata ─────────────────────────────────────────────── */
+function parseBurpMeta(text) {
+  const panel = document.getElementById('burpMeta');
+  if (!text.trim()) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+
+  const firstLine = text.trim().split('\n')[0];
+  const methodMatch = firstLine.match(/^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+(\S+)/i);
+  const method = methodMatch ? methodMatch[1].toUpperCase() : '—';
+  const rawPath = methodMatch ? methodMatch[2] : '—';
+  const [path, qs] = rawPath.split('?');
+
+  // Collect params: query string + body key=value pairs
+  const params = new Set();
+  if (qs) qs.split('&').forEach(p => params.add(p.split('=')[0]));
+  const bodyMatch = text.match(/\r?\n\r?\n([\s\S]+)$/);
+  if (bodyMatch) {
+    bodyMatch[1].trim().split('&').forEach(p => {
+      const k = p.split('=')[0];
+      if (k) params.add(k);
+    });
+    // also detect JSON keys (top-level)
+    try {
+      const obj = JSON.parse(bodyMatch[1].trim());
+      Object.keys(obj).forEach(k => params.add(k));
+    } catch {}
+  }
+
+  document.getElementById('burpMetaMethod').textContent = method;
+  document.getElementById('burpMetaPath').textContent   = path || '—';
+  document.getElementById('burpMetaParams').textContent  = params.size ? [...params].join(', ') : 'none';
+}
+
+/* ─── Burp chain ─────────────────────────────────────────────────────── */
+function resetBurpChain() {
+  burpCurrentRequest = '';
+  burpLastAttempt    = '';
+  burpAttemptCount   = 0;
+  document.getElementById('burpChain').innerHTML  = '';
+  document.getElementById('burpChain').classList.remove('visible');
+  document.getElementById('burpFollowup').classList.remove('visible');
+  document.getElementById('burpResultInput').value = '';
+}
+
+function appendChainEntry(label, badgeClass, content) {
+  const chain = document.getElementById('burpChain');
+  chain.classList.add('visible');
+  const entry = document.createElement('div');
+  entry.className = 'chain-entry';
+  entry.innerHTML = `
+    <div class="chain-entry-header">
+      <span class="chain-entry-badge ${badgeClass}">${label}</span>
+    </div>
+    <div class="chain-entry-body">${content}</div>
+  `;
+  chain.appendChild(entry);
+  entry.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function triggerBurp() {
+  const requestData = document.getElementById('burpInput').value;
+  if (!requestData.trim()) { toast('Paste an HTTP request first!'); return; }
+
+  burpCurrentRequest = requestData;
+  burpAttemptCount   = 0;
+  resetBurpChain();
+
+  await doAnalyze({
+    body: { endpoint: '/analyze-request', payload: { requestData } },
+    steps: ['Parsing HTTP structure…', 'Identifying injection vectors…', 'Selecting target parameter…', 'Crafting first payload…'],
+    btnId: 'btnBurp', spinnerId: 'burpSpinner', starId: 'burpStar', textId: 'burpBtnText',
+    btnLabel: 'Analyze Request',
+    onSuccess: (text) => {
+      burpAttemptCount++;
+      burpLastAttempt = text;
+      appendChainEntry(`Attempt ${burpAttemptCount}`, 'chain-badge-attempt', text.replace(/\n/g, '<br>'));
+      document.getElementById('burpFollowup').classList.add('visible');
+      document.getElementById('burpResultInput').value = '';
+    }
+  });
+}
+
+async function continueBurp() {
+  const previousResult = document.getElementById('burpResultInput').value.trim();
+  if (!previousResult) { toast('Paste the response/result first!'); return; }
+
+  appendChainEntry(`Result ${burpAttemptCount}`, 'chain-badge-result', previousResult.replace(/\n/g, '<br>'));
+
+  const btn = document.getElementById('btnBurpContinue');
+  btn.disabled = true;
+  document.getElementById('burpContSpinner').style.display = 'inline-block';
+  document.getElementById('burpContStar').style.display    = 'none';
+  document.getElementById('burpContText').textContent      = 'Analyzing…';
+
+  try {
+    const res  = await fetch('/analyze-request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestData: burpCurrentRequest, previousAttempt: burpLastAttempt, previousResult })
+    });
+    const data = await res.json();
+    if (res.ok && data.analysis) {
+      burpAttemptCount++;
+      burpLastAttempt = data.analysis;
+      appendChainEntry(`Attempt ${burpAttemptCount}`, 'chain-badge-attempt', data.analysis.replace(/\n/g, '<br>'));
+      document.getElementById('burpResultInput').value = '';
+    } else {
+      toast(data.error || 'Something went wrong.');
+    }
+  } catch (e) {
+    console.error(e);
+    toast('Could not reach the backend.');
+  } finally {
+    btn.disabled = false;
+    document.getElementById('burpContSpinner').style.display = 'none';
+    document.getElementById('burpContStar').style.display    = 'inline-block';
+    document.getElementById('burpContText').textContent      = 'Continue Chain';
+  }
+}
+
+function toast(msg) {
+  document.getElementById('toastMsg').textContent = msg;
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,47 @@
+let rawAnalysisText = '';
+let activeTab = 'nmap';
+let queryInterval = null, progressTimer = null, progressPct = 0;
+
+/* ─── Burp chain state ───────────────────────────────────────────────── */
+let burpCurrentRequest = '';
+let burpLastAttempt    = '';
+let burpAttemptCount   = 0;
+
+/* ─── Init ──────────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+--
+  document.getElementById('burpMetaParams').textContent  = params.size ? [...params].join(', ') : 'none';
+}
+
+/* ─── Burp chain ─────────────────────────────────────────────────────── */
+function resetBurpChain() {
+  burpCurrentRequest = '';
+  burpLastAttempt    = '';
+  burpAttemptCount   = 0;
+  document.getElementById('burpChain').innerHTML  = '';
+  document.getElementById('burpChain').classList.remove('visible');
+  document.getElementById('burpFollowup').classList.remove('visible');
+--
+
+async function triggerBurp() {
+  const requestData = document.getElementById('burpInput').value;
+  if (!requestData.trim()) { toast('Paste an HTTP request first!'); return; }
+
+  burpCurrentRequest = requestData;
+  burpAttemptCount   = 0;
+  resetBurpChain();
+
+  await doAnalyze({
+    body: { endpoint: '/analyze-request', payload: { requestData } },
+--
+
+  try {
+    const res  = await fetch('/analyze-request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestData: burpCurrentRequest, previousAttempt: burpLastAttempt, previousResult })
+    });
+    const data = await res.json();
+    if (res.ok && data.analysis) {
+      burpAttemptCount++;
+      burpLastAttempt = data.analysis;
